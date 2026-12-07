@@ -54,8 +54,6 @@ for _k in ('ANTHROPIC_API_KEY', 'ANTHROPIC_WORKSPACE_ID', 'GEMINI_API_KEY'):
             os.environ[_k] = str(st.secrets[_k])
     except Exception:  # secrets 파일이 없으면 그냥 넘어감
         break
-# 화면 오른쪽 위 '🔑 API 키'에서 넣은 키: 이 접속에서만 쓰고 파일·DB·다른 접속자에게 남기지 않는다.
-llm.set_session_key(st.session_state.get('user_api_key', ''), st.session_state.get('user_ws_id', ''))
 cfg = llm.load_config()
 CAT = catalog.load(cfg)  # 지구·사업·항목 목록 (config.yaml districts × item_templates)
 KINDS = CAT['kinds']  # 문장형 항목: attr / status / issue / plan
@@ -2019,14 +2017,7 @@ def top_bar(page):
                 st.session_state['goto'] = DOCS
                 st.rerun()
         with c2:
-            _, keyc, nav = st.columns([0.55, 0.45, 1.15], vertical_alignment='center')
-            with keyc.popover('🔑 API 키' + (' ✓' if HAS_LLM else ''), use_container_width=True):
-                st.caption('Anthropic API 키를 넣으면 AI 분류·추출과 AI 본문 작성이 켜집니다. '
-                           '키는 지금 접속에서만 쓰고 파일·DB에 저장하지 않습니다(창을 닫으면 사라짐). '
-                           '비워 두면 AI 없이 규칙으로 동작합니다.')
-                st.text_input('API 키', type='password', key='user_api_key', placeholder='sk-ant-...')
-                st.text_input('작업공간 ID (조직 키일 때만)', key='user_ws_id')
-                st.caption('지금 상태: ' + ('AI 사용 가능' if HAS_LLM else 'AI 꺼짐(키 없음)'))
+            _, nav = st.columns([1, 1.15])
             n_docs = len(db.sources(con))
             nav.segmented_control('메뉴', NAV, key='top_nav', label_visibility='collapsed',
                                   format_func=lambda v: f'📝 {v}  · DB {n_docs}건' if v == REPORT and n_docs else v,

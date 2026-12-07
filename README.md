@@ -56,7 +56,7 @@ agent마다 무엇을 받아 무엇을 넘겼는지 출력하고, 결과 파일�
 2. Repository `jinho517-stack/didimdol-agents`, Branch `main`, Main file path `app.py`
 3. **Advanced settings** → Python 3.12, **Secrets** 칸에 `.streamlit/secrets.toml.example` 형식으로 값 입력
    - `ANTHROPIC_API_KEY`(없으면 AI 없이 규칙으로 동작), 조직 키면 `ANTHROPIC_WORKSPACE_ID`
-   - 비워 두고, 쓰는 사람이 앱 화면 오른쪽 위 **🔑 API 키**에 자기 키를 넣어도 됩니다(그 접속에서만 쓰고 저장하지 않음)
+   - 운영자가 여기에 한 번 넣으면 모든 이용자가 그 키로 AI 기능을 씁니다(이용자는 키를 넣지 않음). 넣거나 바꾼 뒤에는 앱을 다시 시작(Reboot)합니다.
 4. **Deploy** → 몇 분 뒤 `https://<이름>.streamlit.app` 주소가 생깁니다. 접속 비밀번호 없이 바로 열립니다.
 
 **DB는 어디에 쌓이나요?**
@@ -101,18 +101,22 @@ python3.12 -m venv .venv
 
 키가 없으면 1번의 값 추출과 5번의 본문 문장은 규칙으로 만들어 내용이 얇습니다. 키를 넣으면 AI가 추출·분류하고, 담당자 수정본 문체로 본문을 씁니다(숫자는 DB 값만).
 
-### 실제 추출(LLM) 사용 — API 키 넣기
-API 키(Anthropic)는 저장소·제출 파일에 들어 있지 않습니다. 쓰는 사람이 직접 넣습니다. 방법은 셋 중 하나입니다.
+### 실제 추출(LLM) 사용 — 운영자가 API 키 넣기
+API 키(Anthropic)는 저장소·제출 파일에 들어 있지 않습니다(이전 시연용 키는 만료). **운영자가 자기 키를 한 곳에 한 번만 넣으면**, 화면을 쓰는 이용자는 키를 따로 넣지 않고 AI 기능을 씁니다. 화면에는 키 입력칸이 없습니다.
 
-1. **앱 화면에서 넣기(가장 쉬움, 클라우드·내 PC 공통)**: 오른쪽 위 **🔑 API 키** → 키 붙여 넣기(조직 키면 작업공간 ID도). 버튼에 ✓가 붙으면 AI가 켜진 것입니다. 키는 그 접속에서만 쓰고 파일·DB에 남기지 않으며, 창을 닫으면 사라집니다.
-2. **실행할 때 환경변수로 넣기(내 PC)**:
-   ```powershell
-   $env:ANTHROPIC_API_KEY = "<키>"            # 조직 키면 $env:ANTHROPIC_WORKSPACE_ID = "<작업공간 ID>" 도
-   .venv\Scripts\python.exe -m streamlit run app.py
-   ```
-3. **파일로 넣기(내 PC, 매번 넣기 귀찮을 때)**: `.streamlit/secrets.toml.example`을 `.streamlit/secrets.toml`로 복사해 키를 채웁니다(이 파일은 저장소에 올라가지 않음). 클라우드는 앱 **Settings → Secrets**에 같은 형식으로 넣습니다.
+| 실행 위치 | 키 넣는 곳 |
+|---|---|
+| 내 PC·사내 서버 | `.streamlit/secrets.toml.example`을 같은 폴더에 `secrets.toml`로 복사 → `ANTHROPIC_API_KEY = "<키>"` 채우기 → 앱 다시 실행 |
+| Streamlit Community Cloud | share.streamlit.io → 앱 **Settings → Secrets**에 같은 형식으로 붙여 넣기 → 저장(앱이 다시 시작됨) |
+| (대신) 환경변수 | `$env:ANTHROPIC_API_KEY = "<키>"` 를 넣은 창에서 `.venv\Scripts\python.exe -m streamlit run app.py` |
 
-- 키가 만료·거절되면 AI 단계에서 "LLM 호출 실패 (HTTP 401)"이 보입니다. 새 키를 🔑 API 키에 넣으면 바로 다시 됩니다. 키 없이도 규칙 추출과 🧪 샘플 DB로 전체 흐름을 시연할 수 있습니다.
+```toml
+# .streamlit/secrets.toml (저장소에 올라가지 않음)
+ANTHROPIC_API_KEY = "<운영자 키>"
+ANTHROPIC_WORKSPACE_ID = ""   # 작업공간에 묶이지 않은 조직 키일 때만
+```
+- 키가 없으면 AI 없이 규칙 추출과 🧪 샘플 DB로 전체 흐름을 시연할 수 있습니다.
+- 키가 만료·거절되면 AI 단계에서 "LLM 호출 실패 (HTTP 401)"이 보입니다. 위 자리의 키를 새 키로 바꾸고 앱을 다시 시작하면 됩니다.
 - 사용 모델은 `config.yaml`의 `llm.model`(기본 `claude-sonnet-5-5`)입니다.
 
 키가 있으면 A01이 AI로 값을 뽑고, A03이 질문·목적을 AI로 해석하며, A04에서 '종합 의견(AI)' 목차를 쓸 수 있습니다.
@@ -165,8 +169,8 @@ output/               산출물(DB·항목 후보 표·자료표·초안·업로
 - 모든 데이터는 **가상(합성) 데이터**입니다. 가상 지구: 누리마루·한빛·솔내. 실제 사업·기관·문서·개인정보와 무관합니다.
 - 원본 문서는 읽기만 하고, 산출물은 `output/`에만 만듭니다.
 - 회사 권장양식 서식 파일 5종은 `templates/company/`에 들어 있습니다. 보도자료 양식은 실제 직원 연락처가 있어 넣지 않았습니다.
-- API 키는 화면(🔑, 접속 동안만)·환경변수·`.streamlit/secrets.toml`(저장소 제외)로만 넣고, 코드·저장소에는 쓰지 않습니다.
-- 접속 비밀번호는 없습니다. 공개 주소에 키를 Secrets로 넣어 두면 누구나 그 키로 AI를 쓰게 되므로, 공개 시연에는 Secrets를 비우고 화면에서 키를 넣는 방식을 권합니다.
+- API 키는 운영자가 `.streamlit/secrets.toml`(저장소 제외)·클라우드 Secrets·환경변수로만 넣고, 코드·저장소에는 쓰지 않습니다.
+- 접속 비밀번호는 없습니다. 운영자 키를 넣은 공개 주소는 주소를 아는 누구나 그 키로 AI를 쓰게 되므로, 키의 사용 한도(월 사용액 제한)를 걸어 두기를 권합니다.
 
 ## 알려진 제약사항
 - 문서 단계·일자는 파일명으로 추정하고 💾 DB 화면에서 사람이 고칩니다.
