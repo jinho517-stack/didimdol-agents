@@ -56,8 +56,8 @@ agent마다 무엇을 받아 무엇을 넘겼는지 출력하고, 결과 파일�
 2. Repository `jinho517-stack/didimdol-agents`, Branch `main`, Main file path `app.py`
 3. **Advanced settings** → Python 3.12, **Secrets** 칸에 `.streamlit/secrets.toml.example` 형식으로 값 입력
    - `ANTHROPIC_API_KEY`(없으면 AI 없이 규칙으로 동작), 조직 키면 `ANTHROPIC_WORKSPACE_ID`
-   - `APP_PASSWORD`를 넣으면 접속할 때 비밀번호를 물어봅니다(공개 주소에서 AI 사용료 보호)
-4. **Deploy** → 몇 분 뒤 `https://<이름>.streamlit.app` 주소가 생깁니다. 이 주소와 접근 비밀번호를 심사위원·팀원에게 전달
+   - 비워 두고, 쓰는 사람이 앱 화면 오른쪽 위 **🔑 API 키**에 자기 키를 넣어도 됩니다(그 접속에서만 쓰고 저장하지 않음)
+4. **Deploy** → 몇 분 뒤 `https://<이름>.streamlit.app` 주소가 생깁니다. 접속 비밀번호 없이 바로 열립니다.
 
 **DB는 어디에 쌓이나요?**
 - 내 PC: 프로젝트의 `output/didimdol.db`(SQLite 파일 하나). 올린 파일 사본은 `output/uploads/`.
@@ -67,7 +67,7 @@ agent마다 무엇을 받아 무엇을 넘겼는지 출력하고, 결과 파일�
 - 클라우드: 앱이 도는 서버의 임시 디스크(`output/`). **모든 접속자가 같은 DB를 함께 씁니다.**
   앱이 다시 시작되면(코드 갱신, 오래 안 쓰면 잠듦 → 깨어날 때) **DB가 비워집니다.** 시연 때는 "📁 모의 자료로 해 보기"로 다시 채웁니다.
   계속 남겨야 하면 외부 DB(예: Supabase PostgreSQL)로 옮기는 작업이 필요합니다.
-- 회사 한글 양식(`templates/company/`)은 저장소에 없어서 클라우드의 한글(hwpx)본은 기본 서식으로 나옵니다(워드본은 같은 규칙 적용).
+- 회사 한글 권장양식 5종(`templates/company/`)이 프로그램에 들어 있어, 클라우드에서도 양식을 따로 올리지 않고 바로 회사 양식으로 한글본을 만듭니다.
 
 ## 실행 방법
 
@@ -87,7 +87,7 @@ python3.12 -m venv .venv
 .venv/bin/python selftest.py
 .venv/bin/python -m streamlit run app.py
 ```
-- `.venv\Scriptsctivate`는 PowerShell의 스크립트 실행 제한 때문에 오류가 날 수 있어 쓰지 않습니다. 꼭 쓰려면 그 창에서만 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`를 먼저 실행하세요.
+- `.venv\Scripts\activate`는 PowerShell의 스크립트 실행 제한 때문에 오류가 날 수 있어 쓰지 않습니다. 꼭 쓰려면 그 창에서만 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`를 먼저 실행하세요.
 - `$env:PYTHONUTF8 = "1"`은 Windows에서 시험 결과가 글자 깨짐으로 멈추지 않게 하는 설정입니다.
 - `selftest.py`: 판정 규칙 기준 시험, 정답표 11개 항목, 충돌 선택, 비공식 메모, 문서 26개 읽기, 여러 지구 검색, **agent 4개 연결과 자동 점검(10번)**.
 
@@ -101,12 +101,20 @@ python3.12 -m venv .venv
 
 키가 없으면 1번의 값 추출과 5번의 본문 문장은 규칙으로 만들어 내용이 얇습니다. 키를 넣으면 AI가 추출·분류하고, 담당자 수정본 문체로 본문을 씁니다(숫자는 DB 값만).
 
-### 실제 추출(LLM) 사용
-키 값은 파일에 쓰지 않고 환경변수로만 넣습니다.
-```powershell
-$env:ANTHROPIC_API_KEY = "<키>"            # 조직 키면 $env:ANTHROPIC_WORKSPACE_ID = "<작업공간 ID>" 도
-.venv\Scripts\python.exe -m streamlit run app.py
-```
+### 실제 추출(LLM) 사용 — API 키 넣기
+API 키(Anthropic)는 저장소·제출 파일에 들어 있지 않습니다. 쓰는 사람이 직접 넣습니다. 방법은 셋 중 하나입니다.
+
+1. **앱 화면에서 넣기(가장 쉬움, 클라우드·내 PC 공통)**: 오른쪽 위 **🔑 API 키** → 키 붙여 넣기(조직 키면 작업공간 ID도). 버튼에 ✓가 붙으면 AI가 켜진 것입니다. 키는 그 접속에서만 쓰고 파일·DB에 남기지 않으며, 창을 닫으면 사라집니다.
+2. **실행할 때 환경변수로 넣기(내 PC)**:
+   ```powershell
+   $env:ANTHROPIC_API_KEY = "<키>"            # 조직 키면 $env:ANTHROPIC_WORKSPACE_ID = "<작업공간 ID>" 도
+   .venv\Scripts\python.exe -m streamlit run app.py
+   ```
+3. **파일로 넣기(내 PC, 매번 넣기 귀찮을 때)**: `.streamlit/secrets.toml.example`을 `.streamlit/secrets.toml`로 복사해 키를 채웁니다(이 파일은 저장소에 올라가지 않음). 클라우드는 앱 **Settings → Secrets**에 같은 형식으로 넣습니다.
+
+- 키가 만료·거절되면 AI 단계에서 "LLM 호출 실패 (HTTP 401)"이 보입니다. 새 키를 🔑 API 키에 넣으면 바로 다시 됩니다. 키 없이도 규칙 추출과 🧪 샘플 DB로 전체 흐름을 시연할 수 있습니다.
+- 사용 모델은 `config.yaml`의 `llm.model`(기본 `claude-sonnet-5-5`)입니다.
+
 키가 있으면 A01이 AI로 값을 뽑고, A03이 질문·목적을 AI로 해석하며, A04에서 '종합 의견(AI)' 목차를 쓸 수 있습니다.
 
 ## DB 적재 항목 (1차, 현안보고 기준)
@@ -147,7 +155,7 @@ agents/
   a03_query/          A03 목적별 자료 추출   agent.py · query.py(자료표) · compare.py(통합 비교·질문) · AGENT.md
   a04_draft/          A04 보고서 초안 작성   agent.py(자동 점검·양식 적용) · draft.py · lh_style.py · hwpx_forms.py · AGENT.md
 common/               여러 agent가 같이 쓰는 것: llm.py(모델 교체 지점) · catalog.py(지구·사업·항목) · fmt.py(값 표기)
-templates/            보고서 한글 서식(합성). 회사 양식은 templates/company/ (저장소에 올리지 않음)
+templates/            보고서 한글 서식(합성) + templates/company/ 회사 권장양식 5종(보고서 작성 때 바로 사용)
 sample/               모의 문서 26개(누리마루 18·한빛·솔내 8) + A01 추출 결과 예시 CSV
 tools/                개발용: 규칙 추출 정확도 점검, 모의 문서 생성
 output/               산출물(DB·항목 후보 표·자료표·초안·업로드 사본). 원본 문서와 분리
@@ -156,8 +164,9 @@ output/               산출물(DB·항목 후보 표·자료표·초안·업로
 ## 데이터와 보안
 - 모든 데이터는 **가상(합성) 데이터**입니다. 가상 지구: 누리마루·한빛·솔내. 실제 사업·기관·문서·개인정보와 무관합니다.
 - 원본 문서는 읽기만 하고, 산출물은 `output/`에만 만듭니다.
-- 회사 권장양식 서식 파일(`templates/company/`)은 저장소에 없습니다. 없으면 워드에만 회사 양식이 적용되고 한글본은 기본 서식으로 나옵니다.
-- API 키는 환경변수로만 넣습니다.
+- 회사 권장양식 서식 파일 5종은 `templates/company/`에 들어 있습니다. 보도자료 양식은 실제 직원 연락처가 있어 넣지 않았습니다.
+- API 키는 화면(🔑, 접속 동안만)·환경변수·`.streamlit/secrets.toml`(저장소 제외)로만 넣고, 코드·저장소에는 쓰지 않습니다.
+- 접속 비밀번호는 없습니다. 공개 주소에 키를 Secrets로 넣어 두면 누구나 그 키로 AI를 쓰게 되므로, 공개 시연에는 Secrets를 비우고 화면에서 키를 넣는 방식을 권합니다.
 
 ## 알려진 제약사항
 - 문서 단계·일자는 파일명으로 추정하고 💾 DB 화면에서 사람이 고칩니다.

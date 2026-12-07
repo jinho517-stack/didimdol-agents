@@ -2,7 +2,7 @@
 __pycache__/
 output/*
 !output/.gitkeep
-# 회사 보고서 양식(내부 서식) — 공개 저장소에 올리지 않음
-templates/company/
-# 비밀값(키·작업공간 ID·접근 비밀번호) — 절대 올리지 않음
+# 회사 보고서 양식: 권장양식 5종은 보고서 작성에 바로 쓰도록 포함, 보도자료 양식은 실제 직원 연락처가 있어 제외
+templates/company/7.*
+# 비밀값(키·작업공간 ID) — 절대 올리지 않음
 .streamlit/secrets.toml

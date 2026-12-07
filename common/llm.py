@@ -5,6 +5,7 @@ import json
 import os
 import time
 import re
+import threading
 from pathlib import Path
 
 import requests
@@ -23,7 +24,22 @@ def _llm_cfg(cfg=None):
     return (cfg or load_config()).get('llm', {})
 
 
+_SESSION = threading.local()  # 화면에서 입력한 키(그 접속·그 실행 스레드에만, 파일·다른 접속자와 공유 안 함)
+
+
+def set_session_key(key='', workspace=''):
+    """화면(앱)에서 입력한 API 키·작업공간 ID를 이번 실행에만 쓴다. 비우면 환경변수·Secrets 값을 쓴다."""
+    _SESSION.key, _SESSION.workspace = (key or '').strip(), (workspace or '').strip()
+
+
+def workspace_id(cfg=None):
+    return (getattr(_SESSION, 'workspace', '') or _llm_cfg(cfg).get('workspace_id')
+            or os.environ.get('ANTHROPIC_WORKSPACE_ID', ''))
+
+
 def api_key(cfg=None):
+    if getattr(_SESSION, 'key', ''):
+        return _SESSION.key
     env = _llm_cfg(cfg).get('api_key_env') or ''
     return os.environ.get(env, '') if env else ''
 
@@ -76,7 +92,7 @@ def ask(prompt, system=None, json_mode=False, cfg=None) -> str:
             body['output_config'] = {'effort': c['effort']}
         base = (c.get('base_url') or 'https://api.anthropic.com').rstrip('/')
         headers = {'x-api-key': api_key(cfg), 'anthropic-version': '2023-06-01'}
-        ws = c.get('workspace_id') or os.environ.get('ANTHROPIC_WORKSPACE_ID', '')
+        ws = workspace_id(cfg)
         if ws:  # 작업공간(workspace)에 묶이지 않은 조직 키는 어느 작업공간을 쓸지 함께 보내야 한다
             headers['anthropic-workspace-id'] = ws
         data = _post(f'{base}/v1/messages', headers, body)

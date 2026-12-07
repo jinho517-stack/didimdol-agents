@@ -48,23 +48,14 @@ STAGE_COLOR = ['#104281', '#256abf', '#5598e7', '#86b6ef', '#898781']
 st.set_page_config(page_title='디딤돌', page_icon='📑', layout='wide')
 # 클라우드(Streamlit Community Cloud)에서는 키를 앱 설정의 Secrets에 넣는다 → 환경변수로 옮겨 llm.py가 읽게 함.
 # 내 PC에서는 지금처럼 환경변수(setx)나 .streamlit/secrets.toml(저장소에 올리지 않음)을 쓴다. 키 값은 코드·저장소에 쓰지 않는다.
-for _k in ('ANTHROPIC_API_KEY', 'ANTHROPIC_WORKSPACE_ID', 'GEMINI_API_KEY', 'APP_PASSWORD'):
+for _k in ('ANTHROPIC_API_KEY', 'ANTHROPIC_WORKSPACE_ID', 'GEMINI_API_KEY'):
     try:
         if _k in st.secrets and not os.environ.get(_k):
             os.environ[_k] = str(st.secrets[_k])
     except Exception:  # secrets 파일이 없으면 그냥 넘어감
         break
-if os.environ.get('APP_PASSWORD') and not st.session_state.get('auth_ok'):  # 공개 주소에서 AI 사용료를 지키는 접근 비밀번호(선택)
-    st.markdown('<div style="max-width:420px;margin:12vh auto 0"><h2 style="color:#0B3A8A">디딤돌</h2>'
-                '<p>심사·시연용 주소입니다. 안내받은 접근 비밀번호를 넣어 주세요.</p></div>', unsafe_allow_html=True)
-    _, mid_, _ = st.columns([1, 1.2, 1])
-    pw = mid_.text_input('접근 비밀번호', type='password', key='app_pw')
-    if pw:
-        if pw == os.environ['APP_PASSWORD']:
-            st.session_state['auth_ok'] = True
-            st.rerun()
-        mid_.error('비밀번호가 맞지 않습니다.')
-    st.stop()
+# 화면 오른쪽 위 '🔑 API 키'에서 넣은 키: 이 접속에서만 쓰고 파일·DB·다른 접속자에게 남기지 않는다.
+llm.set_session_key(st.session_state.get('user_api_key', ''), st.session_state.get('user_ws_id', ''))
 cfg = llm.load_config()
 CAT = catalog.load(cfg)  # 지구·사업·항목 목록 (config.yaml districts × item_templates)
 KINDS = CAT['kinds']  # 문장형 항목: attr / status / issue / plan
@@ -1091,43 +1082,14 @@ def district_dept(district):
 
 
 def company_form_box(form):
-    """회사 한글 양식(hwpx): 이 PC의 templates/company/ 에 있으면 그것을, 없으면(클라우드) 화면에서 올린 파일을 쓴다.
-    올린 파일은 이 접속의 임시 폴더에만 두고(다른 접속자와 공유 안 함, 저장소에 안 올라감) 창을 닫으면 사라진다.
-    반환: 이번에 쓸 양식 파일 경로(올린 것) 또는 None"""
-    import tempfile
+    """회사 한글 양식(hwpx)은 프로그램에 들어 있는 templates/company/ 파일을 바로 쓴다(따로 올릴 필요 없음)."""
     from agents.a04_draft import hwpx_forms
     if A04.FORMS[form][0] == 'basic':
-        return None
-    local = hwpx_forms.available(form)
-    store = st.session_state.setdefault('form_files', {})  # 양식 이름 → 올린 파일 경로
-    with st.expander('🏢 회사 한글 양식 ' + ('(이 PC에 있음)' if local else '올리기 — 한글본을 회사 양식 그대로 만들려면'),
-                     expanded=not local and form not in store):
-        st.caption('회사 권장양식 hwpx 파일을 올리면 한글 보고서를 그 양식에 그대로 채웁니다. '
-                   '올린 파일은 지금 접속에서만 쓰고 저장소·DB에 남기지 않습니다(창을 닫으면 사라짐).'
-                   + (' 이 PC에는 templates/company/ 양식이 있어 올리지 않아도 됩니다.' if local else ''))
-        ups = st.file_uploader('회사 양식(hwpx, 여러 개 가능)', type=['hwpx'], accept_multiple_files=True,
-                               key='rp_company_forms', label_visibility='collapsed')
-        if ups:
-            folder = Path(st.session_state.setdefault('form_dir', tempfile.mkdtemp(prefix='didimdol_forms_')))
-            for f in ups:
-                p = folder / f.name
-                if not p.exists() or p.stat().st_size != f.size:
-                    p.write_bytes(f.getvalue())
-                if not hwpx_forms.is_hwpx(p):
-                    st.warning(f'{f.name}: 한글(hwpx) 문서가 아닙니다.')
-                    continue
-                guess = hwpx_forms.guess_form(f.name) or (form if len(ups) == 1 else None)
-                if guess:
-                    store[guess] = str(p)
-                else:
-                    st.warning(f'{f.name}: 어느 양식인지 파일 이름으로 알 수 없습니다. 하나씩 올리면 지금 고른 양식으로 씁니다.')
-        if store:
-            st.caption('올린 양식: ' + ' · '.join(f"{k} ← {Path(v).name}" for k, v in store.items()))
-    if form in store:
-        st.markdown(f'<div class="ik-det">🏢 한글본은 올린 회사 양식({esc(Path(store[form]).name)})에 채웁니다.</div>',
-                    unsafe_allow_html=True)
-        return store[form]
-    return None
+        return
+    p = hwpx_forms.template_path(form)
+    msg = (f'🏢 한글본은 회사 권장양식({esc(p.name)})에 바로 채웁니다.' if p else
+           '🏢 이 양식의 회사 한글 서식 파일이 없어 한글본은 기본 서식으로 만듭니다.')
+    st.markdown(f'<div class="ik-det">{msg}</div>', unsafe_allow_html=True)
 
 
 
@@ -1274,7 +1236,6 @@ def page_report():
     forms = [f for f in A04.FORMS if A04.FORMS[f][0] != 'press']
     form = st.session_state.get('rp_form') if st.session_state.get('rp_form') in forms else \
         ('1쪽 보고서' if '1쪽 보고서' in forms else forms[0])
-    form_path = st.session_state.get('form_files', {}).get(form)  # 세부 설정에서 올린 회사 양식(이 접속 동안만)
 
     # 왼쪽 아래: 확인 필요(문서 간 값이 다르거나 빈 항목) · AI가 고친 문장
     with left:
@@ -1305,7 +1266,7 @@ def page_report():
         elif pol and pol['error']:
             st.caption(f"AI 본문 작성 실패 → 규칙 초안 그대로: {pol['error'][:120]}")
 
-    lay = A04.Layout(rep['blocks'], form, res3['facts'], district, rep['dept'], KINDS, form_path=form_path)
+    lay = A04.Layout(rep['blocks'], form, res3['facts'], district, rep['dept'], KINDS)
     safe = re.sub(r'[\\/:*?"<>|]', '_', lay.title)
 
     # 머리: 제목 + 다시 만들기 / 한글(hwpx)로 저장
@@ -1354,13 +1315,13 @@ def page_report():
             c1.caption('한글 파일 그대로를 PDF로 바꾼 화면이에요.' if src == 'hwpx' else
                        ('한글본과 같은 내용·서식으로 만든 워드 파일을 PDF로 바꾼 화면이에요. 이 서버에 한글 글꼴(휴먼명조 등)이 없으면 '
                         '나눔 글꼴로 대신 보여서 줄바꿈이 조금 다를 수 있어요.')
-                       + ('' if lay.use_form else ' 회사 한글 양식이 없어 기본 서식이에요 — 세부 설정에서 회사 양식을 올리면 그 양식으로 나와요.'))
+                       + ('' if lay.use_form else ' 이 양식은 회사 한글 서식 파일이 없어 기본 서식이에요.'))
             c2.download_button('PDF로 저장', pdf, file_name=f"{safe}_{rep['stamp']}.pdf", mime='application/pdf', width='stretch')
         else:
             with st.container(key='rv_doc'):
                 st.markdown(lay.html(), unsafe_allow_html=True)
             st.caption('이 컴퓨터에는 PDF 변환기(LibreOffice)가 없어 화면용 미리보기로 보여 드려요. 클라우드에서는 저장 파일을 PDF로 바꿔 보여 줍니다.'
-                       + ('' if lay.use_form else ' 회사 한글 양식이 없어 한글본은 기본 서식이에요 — 세부 설정에서 회사 양식을 올리세요.'))
+                       + ('' if lay.use_form else ' 이 양식은 회사 한글 서식 파일이 없어 한글본은 기본 서식이에요.'))
 
 
 
@@ -2058,7 +2019,14 @@ def top_bar(page):
                 st.session_state['goto'] = DOCS
                 st.rerun()
         with c2:
-            _, nav = st.columns([1, 1.15])
+            _, keyc, nav = st.columns([0.55, 0.45, 1.15], vertical_alignment='center')
+            with keyc.popover('🔑 API 키' + (' ✓' if HAS_LLM else ''), use_container_width=True):
+                st.caption('Anthropic API 키를 넣으면 AI 분류·추출과 AI 본문 작성이 켜집니다. '
+                           '키는 지금 접속에서만 쓰고 파일·DB에 저장하지 않습니다(창을 닫으면 사라짐). '
+                           '비워 두면 AI 없이 규칙으로 동작합니다.')
+                st.text_input('API 키', type='password', key='user_api_key', placeholder='sk-ant-...')
+                st.text_input('작업공간 ID (조직 키일 때만)', key='user_ws_id')
+                st.caption('지금 상태: ' + ('AI 사용 가능' if HAS_LLM else 'AI 꺼짐(키 없음)'))
             n_docs = len(db.sources(con))
             nav.segmented_control('메뉴', NAV, key='top_nav', label_visibility='collapsed',
                                   format_func=lambda v: f'📝 {v}  · DB {n_docs}건' if v == REPORT and n_docs else v,
